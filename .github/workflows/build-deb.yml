@@ -116,15 +116,29 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
-      - name: Package Chrome and Firefox extensions
-        run: |
-          mkdir -p release
-          (cd chrome-extension && zip -r ../release/linkamp-chrome-extension.zip .)
-          (cd firefox-extension && zip -r ../release/linkamp-firefox-extension.xpi . -x 'linkamp-firefox-extension.xpi')
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Package, sign and publish Chrome and Firefox extensions
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: .github/scripts/package_extensions.sh
       - uses: actions/upload-artifact@v7
         with:
           name: linkamp-browser-extensions
           path: release/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linkamp-extension-updates
+          path: ext-site/
+          if-no-files-found: ignore
 
   build-windows:
     runs-on: windows-2022
@@ -426,12 +440,14 @@ jobs:
         run: |
           set -eu
           expected_artifacts=11
+          # Optional: only present once a signed Firefox extension exists.
+          [ -d release-artifacts/linkamp-extension-updates ] && expected_artifacts=$((expected_artifacts + 1))
           has_macos_arm64=0
           if [ -d release-artifacts/linkamp-macos-arm64-installer ]; then
             has_macos_arm64=1
           else
             echo "::warning::macOS arm64 build missing; releasing without it"
-            expected_artifacts=9
+            expected_artifacts=$((expected_artifacts - 2))
           fi
           actual_artifacts=$(find release-artifacts -mindepth 1 -maxdepth 1 -type d | wc -l)
           if [ "$actual_artifacts" -ne "$expected_artifacts" ]; then
@@ -508,6 +524,9 @@ jobs:
           fi
           "$ifw_bin/repogen" -p "$update_packages" -i org.linkamp.player.macos.x64 \
             "$update_site/updates/macos-x64"
+          if [ -d release-artifacts/linkamp-extension-updates ]; then
+            cp -R release-artifacts/linkamp-extension-updates/. "$update_site/"
+          fi
           cp -R "$update_site/." update-site/
       - uses: actions/upload-artifact@v7
         with:

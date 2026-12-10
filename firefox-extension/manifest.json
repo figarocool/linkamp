@@ -6,6 +6,7 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "linkamp-youtube@stefanobasile",
+      "update_url": "https://figarocool.github.io/linkamp/extensions/firefox/updates.json",
       "strict_min_version": "109.0"
     }
   },

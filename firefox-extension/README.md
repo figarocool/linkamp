@@ -11,4 +11,4 @@ Su ogni pagina HTTPS controlla l'indirizzo e i link `.wsz`, mostrando **Installa
 3. Seleziona `manifest.json` in questa cartella.
 4. Apri una pagina video YouTube o una pagina HTTPS con un link/file `.wsz`. Al primo utilizzo, autorizza Firefox ad aprire Linkamp.
 
-Il caricamento temporaneo dura fino alla chiusura di Firefox. Per installarlo stabilmente, l'estensione deve essere firmata da Mozilla Add-ons.
+Il caricamento temporaneo dura fino alla chiusura di Firefox. Per installarla stabilmente usa l'`.xpi` firmato della release (trascinalo in una finestra di Firefox): quella versione si aggiorna da sola tramite `update_url`. Ricordati di aumentare `version` in `manifest.json` a ogni modifica, altrimenti la nuova versione non viene firmata né distribuita.

@@ -18,7 +18,7 @@ Maintainer: Stefano Basile <stefanobasile@usa.com>.
 - Le estensioni Chrome/Chromium e Firefox aggiungono il video YouTube corrente alla playlist tramite `linkamp://` e impediscono l'autoplay iniziale; sulle pagine HTTPS rilevano anche gli indirizzi e i link `.wsz` per installare e applicare direttamente le skin.
 - Dal menu contestuale del player si può collegare la playlist a Google Drive o OneDrive con l'accesso nel browser. Linkamp salva la playlist nella cartella privata dell'app nel cloud e controlla gli aggiornamenti ogni 15 secondi, senza richiedere i client desktop o cartelle montate. L'OAuth desktop Google usa un indirizzo locale `127.0.0.1` temporaneo per ricevere la risposta del browser; il client secret è facoltativo e, se usato, si configura tramite `LINKAMP_GOOGLE_OAUTH_CLIENT_SECRET` o le impostazioni utente. Non va salvato nel repository. I percorsi dei file musicali locali devono esistere anche sull'altro computer, mentre i link YouTube vengono condivisi direttamente.
 
-Le estensioni Firefox pubblicate come `.xpi` in questo progetto non sono firmate da Mozilla: il caricamento è temporaneo da `about:debugging`. Per l'installazione permanente occorre la firma Mozilla Add-ons. L'estensione Chrome/Chromium si carica come pacchetto non pubblicato dalla pagina `chrome://extensions/` in modalità sviluppatore.
+Quando i segreti di firma sono configurati, l'`.xpi` Firefox della release è firmato da Mozilla e si installa in modo permanente trascinandolo in Firefox; altrimenti si carica solo temporaneamente da `about:debugging`. L'estensione Chrome/Chromium si installa dal Chrome Web Store quando è pubblicata, oppure come pacchetto non pubblicato dalla pagina `chrome://extensions/` in modalità sviluppatore.
 
 ## Requirements
 
@@ -126,7 +126,11 @@ sudo apt install ./linkamp_[version]_[arch].deb
 
 Linkamp controlla le nuove release una volta al giorno. Gli installer ufficiali Windows x64 e macOS (Intel e Apple Silicon) usano i rispettivi repository di aggiornamento pubblicati su GitHub Pages. I pacchetti Debian Bookworm e Trixie, amd64 e arm64, scaricano la release corrispondente, verificano SHA-256 e chiedono l'autorizzazione amministrativa. Dopo l'installazione Linkamp si riavvia. Le build non installate con questi pacchetti non hanno un updater gestito.
 
-Gli archivi delle estensioni Chrome/Chromium e Firefox sono pubblicati nelle release, ma i browser non li aggiornano automaticamente da GitHub: Chrome richiede la distribuzione tramite Chrome Web Store (o policy gestite) e Firefox richiede un'estensione firmata e un canale di aggiornamento compatibile.
+Aggiornamento automatico delle estensioni:
+
+- **Firefox**: nelle release con tag la CI firma l'estensione con Mozilla Add-ons come estensione non in elenco (`unlisted`) e pubblica `extensions/firefox/updates.json` su GitHub Pages. Firefox controlla quel file tramite `update_url` e installa da solo le nuove versioni firmate. Servono i segreti GitHub `AMO_JWT_ISSUER` e `AMO_JWT_SECRET` (chiavi API da <https://addons.mozilla.org/developers/addon/api/key/>). Dopo la prima installazione dell'`.xpi` firmato gli aggiornamenti sono automatici.
+- **Chrome/Chromium**: su Windows e macOS Chrome aggiorna automaticamente solo le estensioni del Chrome Web Store. Dopo aver creato la scheda dell'estensione sullo store, la CI carica e pubblica ogni nuova versione se sono configurati i segreti `CWS_EXTENSION_ID`, `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET` e `CWS_REFRESH_TOKEN`.
+- Una nuova versione viene pubblicata solo quando cambia `version` nel `manifest.json` dell'estensione. Senza i segreti la CI produce gli stessi pacchetti non firmati di prima, che non si aggiornano da soli.
 
 ### Sistemi operativi supportati
 
