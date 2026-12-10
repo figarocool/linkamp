@@ -1,0 +1,2 @@
+// Application icon shown by Explorer, the Start menu, search and the taskbar.
+IDI_ICON1 ICON "linkamp.ico"

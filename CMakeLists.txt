@@ -217,6 +217,8 @@ if(WIN32)
     # Fonts used by the Linux look (Noto Sans UI, DejaVu for tickers/about),
     # which Windows does not ship.
     target_sources(player PRIVATE fonts-windows.qrc)
+    # Embed the Linkamp icon in player.exe for Explorer, shortcuts and search.
+    target_sources(player PRIVATE packaging/windows/linkamp.rc)
 endif()
 
 target_compile_definitions(player PRIVATE LINKAMP_VERSION="${PROJECT_VERSION}")

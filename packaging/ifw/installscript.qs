@@ -76,7 +76,17 @@ Component.prototype.createOperations = function()
         component.addOperation(
             "CreateShortcut",
             "@TargetDir@/bin/player.exe",
-            "@StartMenuDir@/Linkamp.lnk");
+            "@StartMenuDir@/Linkamp.lnk",
+            "workingDirectory=@TargetDir@/bin",
+            "iconPath=@TargetDir@/bin/player.exe", "iconId=0",
+            "description=Linkamp music player");
+        component.addOperation(
+            "CreateShortcut",
+            "@TargetDir@/bin/player.exe",
+            "@DesktopDir@/Linkamp.lnk",
+            "workingDirectory=@TargetDir@/bin",
+            "iconPath=@TargetDir@/bin/player.exe", "iconId=0",
+            "description=Linkamp music player");
         component.addOperation(
             "CreateShortcut",
             "@TargetDir@/linkamp-maintenance.exe",

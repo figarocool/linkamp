@@ -236,6 +236,19 @@ jobs:
           }
           $version = (Select-Xml -Path (Join-Path $root "components.xml") -XPath "//Version").Node.InnerText
           Write-Host "Installed component version: $version"
+          # The Start menu and desktop shortcuts must exist and use the player icon,
+          # or Linkamp cannot be found from Windows search.
+          $shell = New-Object -ComObject WScript.Shell
+          $places = @{
+            "Start menu" = @([Environment]::GetFolderPath("Programs"), [Environment]::GetFolderPath("CommonPrograms"));
+            "Desktop" = @([Environment]::GetFolderPath("Desktop"), [Environment]::GetFolderPath("CommonDesktopDirectory")) }
+          foreach ($place in $places.Keys) {
+            $lnk = $places[$place] | ForEach-Object { Get-ChildItem $_ -Recurse -Filter "Linkamp.lnk" -ErrorAction SilentlyContinue } | Select-Object -First 1
+            if (-not $lnk) { throw "Missing $place shortcut Linkamp.lnk" }
+            $sc = $shell.CreateShortcut($lnk.FullName)
+            Write-Host "$place shortcut: $($lnk.FullName) -> $($sc.TargetPath) icon $($sc.IconLocation)"
+            if ($sc.TargetPath -notlike "*\bin\player.exe") { throw "$place shortcut points to $($sc.TargetPath)" }
+          }
           # Start the installed player headless and make sure it keeps running
           # (missing DLLs or Qt plugins make it exit immediately).
           $env:QT_QPA_PLATFORM = "offscreen"
