@@ -64,7 +64,15 @@ make
 ```
 
 - If a task touches Qt/C++ code and the user wants a review or a pre-commit check, use the available `qt-cpp-review` skill.
-- There is no dedicated automated test suite documented in this repository. Do not claim test coverage that was not run.
+- Automated tests cover playlist save/load and shared helpers (`tests/`). They are off by default; run them with:
+
+```bash
+cmake -S . -B build-tests -DLINKAMP_BUILD_TESTS=ON
+cmake --build build-tests --target tst_playlist
+QT_QPA_PLATFORM=offscreen ctest --test-dir build-tests --output-on-failure
+```
+
+- CI runs these tests and installs the Windows installer on a clean runner before a release is published. Do not claim test coverage that was not run.
 
 ## Known Constraints
 

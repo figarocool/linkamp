@@ -254,3 +254,24 @@ else()
     )
 endif()
 install(SCRIPT ${deploy_script})
+
+option(LINKAMP_BUILD_TESTS "Build the automated tests (run them with ctest)" OFF)
+if(LINKAMP_BUILD_TESTS)
+    find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Test)
+    enable_testing()
+    add_executable(tst_playlist
+        tests/tst_playlist.cpp
+        src/view-playlist/qmediaplaylist.cpp
+        src/view-playlist/qmediaplaylist_p.cpp
+        src/view-playlist/qplaylistfileparser.cpp
+        src/shared/util.cpp
+    )
+    target_link_libraries(tst_playlist PRIVATE
+        Qt::Core Qt::Multimedia Qt::Network Qt::Test)
+    if(LINKAMP_HAS_LINUX_INTEGRATIONS)
+        target_link_libraries(tst_playlist PRIVATE PkgConfig::TAGLIB)
+    else()
+        target_link_libraries(tst_playlist PRIVATE TagLib::TagLib)
+    endif()
+    add_test(NAME tst_playlist COMMAND tst_playlist)
+endif()

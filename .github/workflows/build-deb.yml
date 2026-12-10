@@ -206,6 +206,30 @@ jobs:
             -t "$ifw_bin/installerbase.exe" "$RUNNER_TEMP/Linkamp-Setup-windows-x64.exe"
           mkdir -p "$RUNNER_TEMP/update-packages"
           cp -R "ifw/packages/$package_id" "$RUNNER_TEMP/update-packages/"
+      - name: Smoke-test Windows installer
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "linkamp-smoke"
+          $setup = Join-Path $env:RUNNER_TEMP "Linkamp-Setup-windows-x64.exe"
+          $p = Start-Process $setup -Wait -PassThru -ArgumentList @(
+            "install", "org.linkamp.player.windows", "--root", $root,
+            "--accept-licenses", "--accept-obligations", "--confirm-command")
+          if ($p.ExitCode -ne 0) { throw "Installer exited with $($p.ExitCode)" }
+          $expected = @("bin\player.exe", "bin\vcruntime140.dll", "bin\msvcp140.dll",
+                        "redist\vc_redist.x64.exe", "linkamp-maintenance.exe")
+          foreach ($f in $expected) {
+            if (-not (Test-Path (Join-Path $root $f))) { throw "Missing after install: $f" }
+          }
+          $version = (Select-Xml -Path (Join-Path $root "components.xml") -XPath "//Version").Node.InnerText
+          Write-Host "Installed component version: $version"
+          # Start the installed player headless and make sure it keeps running
+          # (missing DLLs or Qt plugins make it exit immediately).
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $player = Start-Process (Join-Path $root "bin\player.exe") -PassThru
+          Start-Sleep -Seconds 15
+          if ($player.HasExited) { throw "player.exe exited early with $($player.ExitCode)" }
+          Stop-Process -Id $player.Id -Force
+          Write-Host "Installed player started correctly"
       - uses: actions/upload-artifact@v7
         with:
           name: linkamp-windows-installer
@@ -344,9 +368,30 @@ jobs:
           name: linkamp-macos-x64-update-package
           path: ${{ runner.temp }}/linkamp-macos-x64-update-package.tar.gz
 
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake g++ pkg-config \
+            qt6-base-dev qt6-multimedia-dev libtag1-dev libarchive-dev libasound2-dev \
+            libpulse-dev libpipewire-0.3-dev libdbus-1-dev libcdio-dev \
+            libcdio-paranoia-dev libdiscid-dev python3-dev
+      - name: Build and run tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          cmake -S . -B build-tests -DLINKAMP_BUILD_TESTS=ON \
+            -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$PWD/build-tests/bin"
+          cmake --build build-tests --target tst_playlist -j"$(nproc)"
+          ctest --test-dir build-tests --output-on-failure
+
   release:
     if: startsWith(github.ref, 'refs/tags/')
     needs:
+      - tests
       - build-x86_64-bookworm
       - build-x86_64-trixie
       - build-arm64-bookworm
