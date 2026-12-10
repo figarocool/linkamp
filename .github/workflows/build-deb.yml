@@ -23,7 +23,7 @@ jobs:
       - name: Set package version for bookworm
         run: |
           release_version="${GITHUB_REF_NAME#v}"
-          [[ "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || release_version=1.6.3
+          [[ "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || release_version="$(sed -n 's/^ *set(LINKAMP_PROJECT_VERSION \([0-9.]*\))/\1/p' CMakeLists.txt)"
           echo "LINKAMP_BUILD_VERSION=$release_version" >> "$GITHUB_ENV"
           sed -i -E "1 s/\([^)]+\) [^;]+;/\\(${release_version}~bookworm1\\) bookworm;/" debian/changelog
       - name: Build Debian packages
@@ -47,7 +47,7 @@ jobs:
       - name: Set package version for trixie
         run: |
           release_version="${GITHUB_REF_NAME#v}"
-          [[ "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || release_version=1.6.3
+          [[ "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || release_version="$(sed -n 's/^ *set(LINKAMP_PROJECT_VERSION \([0-9.]*\))/\1/p' CMakeLists.txt)"
           echo "LINKAMP_BUILD_VERSION=$release_version" >> "$GITHUB_ENV"
           sed -i -E "1 s/\([^)]+\) [^;]+;/\\(${release_version}~trixie1\\) trixie;/" debian/changelog
       - name: Build Debian packages
@@ -71,7 +71,7 @@ jobs:
       - name: Set package version for bookworm
         run: |
           release_version="${GITHUB_REF_NAME#v}"
-          [[ "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || release_version=1.6.3
+          [[ "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || release_version="$(sed -n 's/^ *set(LINKAMP_PROJECT_VERSION \([0-9.]*\))/\1/p' CMakeLists.txt)"
           echo "LINKAMP_BUILD_VERSION=$release_version" >> "$GITHUB_ENV"
           sed -i -E "1 s/\([^)]+\) [^;]+;/\\(${release_version}~bookworm1\\) bookworm;/" debian/changelog
       - name: Build Debian packages
@@ -95,7 +95,7 @@ jobs:
       - name: Set package version for trixie
         run: |
           release_version="${GITHUB_REF_NAME#v}"
-          [[ "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || release_version=1.6.3
+          [[ "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || release_version="$(sed -n 's/^ *set(LINKAMP_PROJECT_VERSION \([0-9.]*\))/\1/p' CMakeLists.txt)"
           echo "LINKAMP_BUILD_VERSION=$release_version" >> "$GITHUB_ENV"
           sed -i -E "1 s/\([^)]+\) [^;]+;/\\(${release_version}~trixie1\\) trixie;/" debian/changelog
       - name: Build Debian packages
@@ -187,7 +187,7 @@ jobs:
         shell: bash
         run: |
           version="${GITHUB_REF_NAME#v}"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || version=1.6.3
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || version="$(sed -n 's/^ *set(LINKAMP_PROJECT_VERSION \([0-9.]*\))/\1/p' CMakeLists.txt)"
           release_date="$(date -u +%Y-%m-%d)"
           package_id=org.linkamp.player.windows
           mkdir -p "ifw/packages/$package_id/meta" "ifw/packages/$package_id/data"
@@ -245,7 +245,7 @@ jobs:
       - name: Create macOS installer and update component
         run: |
           version="${GITHUB_REF_NAME#v}"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || version=1.6.3
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || version="$(sed -n 's/^ *set(LINKAMP_PROJECT_VERSION \([0-9.]*\))/\1/p' CMakeLists.txt)"
           release_date="$(date -u +%Y-%m-%d)"
           package_id=org.linkamp.player.macos.arm64
           mkdir -p "ifw/packages/$package_id/meta" "ifw/packages/$package_id/data"
@@ -313,7 +313,7 @@ jobs:
       - name: Create macOS installer and update component
         run: |
           version="${GITHUB_REF_NAME#v}"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || version=1.6.3
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || version="$(sed -n 's/^ *set(LINKAMP_PROJECT_VERSION \([0-9.]*\))/\1/p' CMakeLists.txt)"
           release_date="$(date -u +%Y-%m-%d)"
           package_id=org.linkamp.player.macos.x64
           mkdir -p "ifw/packages/$package_id/meta" "ifw/packages/$package_id/data"
