@@ -7,6 +7,8 @@ linkamp (1.6.7) unstable; urgency=medium
   * Keep docked playlist, MilkDrop and video windows from overlapping.
   * Save and load playlists as UTF-8 so accented titles survive reloads.
   * Improve cloud playlist synchronisation.
+  * Windows: open the main menu once per right-click (a hidden second menu
+    swallowed the next click).
 
  -- Stefano Basile <stefanobasile@usa.com>  Thu, 10 Dec 2026 19:30:00 +0100
 

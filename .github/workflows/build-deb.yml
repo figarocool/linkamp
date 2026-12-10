@@ -389,7 +389,18 @@ jobs:
           ctest --test-dir build-tests --output-on-failure
 
   release:
-    if: startsWith(github.ref, 'refs/tags/')
+    # macOS arm64 is optional: GitHub often has no Apple Silicon runner free,
+    # and a missing build must not block the Windows/Linux/Intel Mac release.
+    if: >-
+      ${{ always() && startsWith(github.ref, 'refs/tags/')
+          && needs.tests.result == 'success'
+          && needs.build-x86_64-bookworm.result == 'success'
+          && needs.build-x86_64-trixie.result == 'success'
+          && needs.build-arm64-bookworm.result == 'success'
+          && needs.build-arm64-trixie.result == 'success'
+          && needs.build-browser-extensions.result == 'success'
+          && needs.build-windows.result == 'success'
+          && needs.build-macos-x64.result == 'success' }}
     needs:
       - tests
       - build-x86_64-bookworm
@@ -405,6 +416,7 @@ jobs:
       contents: write
 
     steps:
+      - uses: actions/checkout@v6
       - name: Download all build artifacts
         uses: actions/download-artifact@v8
         with:
@@ -414,6 +426,13 @@ jobs:
         run: |
           set -eu
           expected_artifacts=11
+          has_macos_arm64=0
+          if [ -d release-artifacts/linkamp-macos-arm64-installer ]; then
+            has_macos_arm64=1
+          else
+            echo "::warning::macOS arm64 build missing; releasing without it"
+            expected_artifacts=9
+          fi
           actual_artifacts=$(find release-artifacts -mindepth 1 -maxdepth 1 -type d | wc -l)
           if [ "$actual_artifacts" -ne "$expected_artifacts" ]; then
             echo "Expected $expected_artifacts artifact directories, got $actual_artifacts"
@@ -440,7 +459,9 @@ jobs:
 
           cp release-artifacts/linkamp-browser-extensions/* release/
           cp release-artifacts/linkamp-windows-installer/* release/
-          cp release-artifacts/linkamp-macos-arm64-installer/* release/
+          if [ "$has_macos_arm64" = 1 ]; then
+            cp release-artifacts/linkamp-macos-arm64-installer/* release/
+          fi
           cp release-artifacts/linkamp-macos-x64-installer/* release/
 
           deb_count=$(find release -maxdepth 1 -type f -name '*.deb' | wc -l)
@@ -467,15 +488,24 @@ jobs:
                    "$update_site/updates"
           cp -R release-artifacts/linkamp-windows-update-package/. \
             "$update_packages/org.linkamp.player.windows/"
-          tar -xzf release-artifacts/linkamp-macos-arm64-update-package/linkamp-macos-arm64-update-package.tar.gz \
-            -C "$update_packages"
+          macos_arm64_tar=release-artifacts/linkamp-macos-arm64-update-package/linkamp-macos-arm64-update-package.tar.gz
+          if [ -f "$macos_arm64_tar" ]; then
+            tar -xzf "$macos_arm64_tar" -C "$update_packages"
+          fi
           tar -xzf release-artifacts/linkamp-macos-x64-update-package/linkamp-macos-x64-update-package.tar.gz \
             -C "$update_packages"
           ifw_bin="$RUNNER_TEMP/Qt/Tools/QtInstallerFramework/4.7/bin"
           "$ifw_bin/repogen" -p "$update_packages" -i org.linkamp.player.windows \
             "$update_site/updates/windows"
-          "$ifw_bin/repogen" -p "$update_packages" -i org.linkamp.player.macos.arm64 \
-            "$update_site/updates/macos-arm64"
+          if [ -f "$macos_arm64_tar" ]; then
+            "$ifw_bin/repogen" -p "$update_packages" -i org.linkamp.player.macos.arm64 \
+              "$update_site/updates/macos-arm64"
+          else
+            # Keep serving the published macOS arm64 repository unchanged.
+            python3 .github/scripts/mirror_ifw_repo.py \
+              "https://figarocool.github.io/linkamp/updates/macos-arm64" \
+              "$update_site/updates/macos-arm64"
+          fi
           "$ifw_bin/repogen" -p "$update_packages" -i org.linkamp.player.macos.x64 \
             "$update_site/updates/macos-x64"
           cp -R "$update_site/." update-site/
@@ -489,7 +519,7 @@ jobs:
           path: release/
 
   deploy-update-repositories:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/') && needs.release.result == 'success' }}
     needs: release
     runs-on: ubuntu-24.04
     permissions:
@@ -512,7 +542,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   publish-release:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/') && needs.deploy-update-repositories.result == 'success' }}
     needs: deploy-update-repositories
     runs-on: ubuntu-24.04
     permissions:
