@@ -1141,12 +1141,11 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
     if (window != nullptr && m_mainPlayerWindow
         && (window == m_mainPlayerWindow || m_mainPlayerWindow->isAncestorOf(window))
         ) {
+        // Open the menu only from the context-menu event. On Windows that
+        // event follows the right-button release, so also handling the release
+        // opened a second, hidden menu as soon as the first one closed, and
+        // the next click was spent closing it.
         if (event->type() == QEvent::ContextMenu) {
-            showMenu();
-            return true;
-        }
-        if (event->type() == QEvent::MouseButtonRelease
-            && static_cast<QMouseEvent *>(event)->button() == Qt::RightButton) {
             showMenu();
             return true;
         }
