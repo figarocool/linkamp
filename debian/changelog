@@ -1,3 +1,13 @@
+linkamp (1.6.8) unstable; urgency=medium
+
+  * Windows: embed the Linkamp icon in player.exe and add a desktop
+    shortcut next to the Start menu one.
+  * macOS: give Linkamp.app its icon in Finder, Launchpad, Spotlight and
+    the Dock.
+  * Linux: install the menu icon in 48, 128, 256 and 512 pixel sizes.
+
+ -- Stefano Basile <stefanobasile@usa.com>  Thu, 10 Dec 2026 23:44:35 +0100
+
 linkamp (1.6.7) unstable; urgency=medium
 
   * Windows installer installs the Visual C++ runtime when it is missing and

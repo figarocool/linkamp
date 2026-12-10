@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 set(LINKAMP_PROJECT_VERSION "$ENV{LINKAMP_BUILD_VERSION}")
 if(NOT LINKAMP_PROJECT_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+")
-    set(LINKAMP_PROJECT_VERSION 1.6.7)
+    set(LINKAMP_PROJECT_VERSION 1.6.8)
 endif()
 project(Linkamp VERSION ${LINKAMP_PROJECT_VERSION} LANGUAGES C CXX)
 
@@ -150,6 +150,10 @@ qt_add_executable(player WIN32 MACOSX_BUNDLE
 )
 
 if(APPLE)
+    # App icon shown by Finder, Launchpad, Spotlight and the Dock.
+    set(LINKAMP_MACOS_ICON ${CMAKE_CURRENT_SOURCE_DIR}/packaging/macos/Linkamp.icns)
+    set_source_files_properties(${LINKAMP_MACOS_ICON} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_sources(player PRIVATE ${LINKAMP_MACOS_ICON})
     configure_file(packaging/macos/Info.plist.in
         ${CMAKE_CURRENT_BINARY_DIR}/Linkamp-Info.plist @ONLY)
     set_target_properties(player PROPERTIES

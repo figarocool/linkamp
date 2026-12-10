@@ -15,3 +15,7 @@ override_dh_auto_install:
 	
 	mkdir -p debian/linkamp/usr/share/icons/hicolor/72x72/apps/
 	cp assets/linkamp-icon-72.png debian/linkamp/usr/share/icons/hicolor/72x72/apps/linkamp-player.png
+	for size in 48 128 256 512; do \
+		mkdir -p debian/linkamp/usr/share/icons/hicolor/$${size}x$${size}/apps/; \
+		cp packaging/linux/icons/linkamp-player-$$size.png debian/linkamp/usr/share/icons/hicolor/$${size}x$${size}/apps/linkamp-player.png; \
+	done

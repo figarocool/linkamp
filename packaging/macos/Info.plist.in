@@ -8,6 +8,8 @@
     <string>Linkamp</string>
     <key>CFBundleExecutable</key>
     <string>Linkamp</string>
+    <key>CFBundleIconFile</key>
+    <string>Linkamp</string>
     <key>CFBundleIdentifier</key>
     <string>com.figarocool.linkamp</string>
     <key>CFBundleInfoDictionaryVersion</key>

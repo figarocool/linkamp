@@ -288,6 +288,7 @@ jobs:
             -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
           cmake --build build --config Release --parallel 2
           cmake --install build --config Release --prefix "$RUNNER_TEMP/linkamp-stage"
+          test -f "$RUNNER_TEMP/linkamp-stage/Linkamp.app/Contents/Resources/Linkamp.icns" || { echo "Linkamp.app has no icon"; exit 1; }
       - name: Install Qt Installer Framework
         run: |
           python3 -m venv "$RUNNER_TEMP/aqt-env"
@@ -356,6 +357,7 @@ jobs:
             -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
           cmake --build build --config Release --parallel 2
           cmake --install build --config Release --prefix "$RUNNER_TEMP/linkamp-stage"
+          test -f "$RUNNER_TEMP/linkamp-stage/Linkamp.app/Contents/Resources/Linkamp.icns" || { echo "Linkamp.app has no icon"; exit 1; }
       - name: Install Qt Installer Framework
         run: |
           python3 -m venv "$RUNNER_TEMP/aqt-env"
