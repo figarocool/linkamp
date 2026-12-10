@@ -137,6 +137,7 @@ PlayerView::PlayerView(QWidget *parent, ControlButtonsWidget *ctlBtns) :
     ui->posBar->raise();
     QFont tickerFont = ui->songInfoLabel->font();
     tickerFont.setFamily(QStringLiteral("DejaVu Sans Mono"));
+    tickerFont.setStyleHint(QFont::TypeWriter); // monospace fallback where DejaVu is missing (Windows)
     tickerFont.setPixelSize(6 * UI_SCALE);
     tickerFont.setBold(true);
     tickerFont.setStyleStrategy(QFont::NoAntialias);
@@ -144,6 +145,7 @@ PlayerView::PlayerView(QWidget *parent, ControlButtonsWidget *ctlBtns) :
     const auto setPixelLabelFont = [](QLabel *label) {
         QFont font = label->font();
         font.setFamily(QStringLiteral("DejaVu Sans Mono"));
+        font.setStyleHint(QFont::TypeWriter);
         font.setPixelSize(6 * UI_SCALE);
         font.setBold(true);
         font.setStyleStrategy(QFont::NoAntialias);

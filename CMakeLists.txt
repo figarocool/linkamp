@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 set(LINKAMP_PROJECT_VERSION "$ENV{LINKAMP_BUILD_VERSION}")
 if(NOT LINKAMP_PROJECT_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+")
-    set(LINKAMP_PROJECT_VERSION 1.6.6)
+    set(LINKAMP_PROJECT_VERSION 1.6.7)
 endif()
 project(Linkamp VERSION ${LINKAMP_PROJECT_VERSION} LANGUAGES C CXX)
 
@@ -214,6 +214,9 @@ target_link_libraries(player PRIVATE
 
 if(WIN32)
     target_link_libraries(player PRIVATE advapi32)
+    # Fonts used by the Linux look (Noto Sans UI, DejaVu for tickers/about),
+    # which Windows does not ship.
+    target_sources(player PRIVATE fonts-windows.qrc)
 endif()
 
 target_compile_definitions(player PRIVATE LINKAMP_VERSION="${PROJECT_VERSION}")
@@ -227,6 +230,15 @@ install(TARGETS player
     BUNDLE DESTINATION .
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
+
+if(WIN32 AND MSVC)
+    # Ship the MSVC runtime DLLs app-locally next to player.exe so Linkamp
+    # starts even when the VC++ Redistributable is not installed system-wide.
+    # The UCRT is part of Windows 10+, so it is not bundled.
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION ${CMAKE_INSTALL_BINDIR})
+    set(CMAKE_INSTALL_UCRT_LIBRARIES OFF)
+    include(InstallRequiredSystemLibraries)
+endif()
 
 if(Qt${QT_VERSION_MAJOR}Core_VERSION VERSION_LESS 6.5)
     qt_generate_deploy_app_script(

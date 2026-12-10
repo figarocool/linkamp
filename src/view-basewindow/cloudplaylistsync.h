@@ -28,11 +28,19 @@ public:
     void disconnectProvider();
     void publish(const QByteArray &playlist);
     void reportPlaylistLoadResult(bool applied, const QString &errorMessage = {});
+    // Merge the downloaded cloud playlist with the local one instead of
+    // replacing it. Used only when the user explicitly reconnects a provider.
+    void setMergeOnNextSync(bool merge) { m_mergePending = merge; }
+    bool consumeMergeMode();
 
 signals:
     void playlistDownloaded(const QByteArray &data);
     void statusChanged(const QString &message);
     void errorOccurred(const QString &message);
+    // Emitted when the saved session can no longer be refreshed (for example
+    // Google returns invalid_grant). The dead credentials are removed so the
+    // app stops retrying and the user only needs to reconnect once.
+    void reauthenticationRequired(const QString &message);
 
 private:
     struct OAuthAttempt {
@@ -82,6 +90,8 @@ private:
     bool m_uploading = false;
     bool m_polling = false;
     bool m_localDirty = false;
+    bool m_mergePending = false;
+    bool m_downloadMerge = false;
 };
 
 #endif // CLOUDPLAYLISTSYNC_H

@@ -35,6 +35,10 @@
 
 #ifdef Q_OS_WIN
 #include <windows.h>
+#include <QFontDatabase>
+#include <QPalette>
+#include <QStyleFactory>
+#include <iterator>
 #endif
 
 #include "util.h"
@@ -105,6 +109,66 @@ static void registerLinkampUrlProtocol()
                    static_cast<DWORD>((commandWide.size() + 1) * sizeof(wchar_t)));
     RegCloseKey(commandKey);
 }
+
+// Render text with FreeType, as on Linux, instead of DirectWrite/GDI so the
+// small skin fonts get the same glyph shapes and hinting. Must run before the
+// QApplication is created; an explicit QT_QPA_PLATFORM from the user wins.
+static void useLinuxFontEngine()
+{
+    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM"))
+        qputenv("QT_QPA_PLATFORM", "windows:fontengine=freetype");
+}
+
+// Give the Windows build the same look Linkamp has on the reference Linux
+// desktop: Fusion style, the dark "darker" palette and Noto Sans/DejaVu fonts
+// (bundled, since Windows does not ship them) instead of the native
+// windowsvista style, light system palette and Segoe UI.
+static void applyLinuxLook(QApplication &app)
+{
+    const QStringList fonts = {
+        QStringLiteral(":/assets/fonts/NotoSans-Regular.ttf"),
+        QStringLiteral(":/assets/fonts/NotoSans-Bold.ttf"),
+        QStringLiteral(":/assets/fonts/DejaVuSans.ttf"),
+        QStringLiteral(":/assets/fonts/DejaVuSans-Bold.ttf"),
+        QStringLiteral(":/assets/fonts/DejaVuSansMono.ttf"),
+        QStringLiteral(":/assets/fonts/DejaVuSansMono-Bold.ttf"),
+    };
+    for (const QString &font : fonts)
+        QFontDatabase::addApplicationFont(font);
+    // fontconfig aliases Bitstream Vera to DejaVu on Linux (EQ presets view).
+    QFont::insertSubstitution(QStringLiteral("Bitstream Vera Sans Mono"),
+                              QStringLiteral("DejaVu Sans Mono"));
+    QFont::insertSubstitution(QStringLiteral("Bitstream Vera Sans"),
+                              QStringLiteral("DejaVu Sans"));
+
+    app.setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+
+    // QPalette roles in enum order (WindowText ... PlaceholderText).
+    const char *const active[] = {
+        "#ffffff", "#424245", "#979797", "#5e5c5b", "#302f2e", "#4a4947", "#ffffff",
+        "#ffffff", "#ffffff", "#3d3d3d", "#222020", "#e7e4e0", "#12608a", "#f9f9f9",
+        "#0986d3", "#a70b06", "#5c5b5a", "#ffffff", "#3f3f36", "#ffffff", "#80ffffff"};
+    const char *const disabled[] = {
+        "#808080", "#424245", "#979797", "#5e5c5b", "#302f2e", "#4a4947", "#808080",
+        "#ffffff", "#808080", "#3d3d3d", "#222020", "#e7e4e0", "#12608a", "#808080",
+        "#0986d3", "#a70b06", "#5c5b5a", "#ffffff", "#3f3f36", "#ffffff", "#80ffffff"};
+    QPalette palette;
+    for (int role = 0; role < int(std::size(active)); ++role) {
+        const auto colorRole = static_cast<QPalette::ColorRole>(role);
+        palette.setColor(QPalette::Active, colorRole, QColor(QLatin1String(active[role])));
+        palette.setColor(QPalette::Inactive, colorRole, QColor(QLatin1String(active[role])));
+        palette.setColor(QPalette::Disabled, colorRole, QColor(QLatin1String(disabled[role])));
+    }
+    app.setPalette(palette);
+
+    QFont uiFont(QStringLiteral("Noto Sans"));
+    uiFont.setPointSize(12);
+    // Match fontconfig's "hintslight": vertical-only hinting keeps the natural
+    // glyph advances, so text widths (playlist rows, tickers) match Linux.
+    // Fonts built elsewhere without an explicit preference inherit this.
+    uiFont.setHintingPreference(QFont::PreferVerticalHinting);
+    app.setFont(uiFont);
+}
 #endif
 
 static QString youtubeUrlArgument(const QString &argument)
@@ -160,8 +224,12 @@ int main(int argc, char *argv[])
 {
 #ifdef Q_OS_WIN
     registerLinkampUrlProtocol();
+    useLinuxFontEngine();
 #endif
     QApplication app(argc, argv);
+#ifdef Q_OS_WIN
+    applyLinuxLook(app);
+#endif
     const QIcon linkampIcon(QStringLiteral(":/assets/linkamp-mark.png"));
     app.setWindowIcon(linkampIcon);
 

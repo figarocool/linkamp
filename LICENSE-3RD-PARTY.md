@@ -54,3 +54,15 @@ modification, are permitted provided that the following conditions are met:
 This software is provided "as is" and without any warranty, express or
 implied. In no event shall the authors be liable for any damages arising from
 the use of this software.
+
+
+## DejaVu fonts - https://dejavu-fonts.github.io/
+
+Bundled in the Windows build only (`assets/fonts/DejaVuSans*.ttf`) so text renders like on Linux.
+Bitstream Vera license, DejaVu changes in public domain: see `assets/fonts/LICENSE-DejaVu.txt`.
+
+
+## Noto Sans - https://github.com/notofonts/latin-greek-cyrillic
+
+Bundled in the Windows build only (`assets/fonts/NotoSans-*.ttf`) as the UI font.
+SIL Open Font License 1.1: see `assets/fonts/LICENSE-NotoSans-OFL.txt`.

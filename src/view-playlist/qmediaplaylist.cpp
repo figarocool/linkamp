@@ -31,6 +31,9 @@ public:
     QM3uPlaylistWriter(QIODevice *device)
         : m_device(device), m_textStream(new QTextStream(m_device))
     {
+        // Playlists are always written as UTF-8. The parser decodes .m3u8
+        // files as UTF-8 too, so titles with accents survive a save/load cycle.
+        m_textStream->setEncoding(QStringConverter::Utf8);
     }
 
     ~QM3uPlaylistWriter() { delete m_textStream; }

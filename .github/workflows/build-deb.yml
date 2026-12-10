@@ -157,6 +157,26 @@ jobs:
           cmake --install build --config Release --prefix "$RUNNER_TEMP/linkamp-stage"
           cp "$VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/"*.dll \
             "$RUNNER_TEMP/linkamp-stage/bin/"
+      - name: Bundle Visual C++ Redistributable
+        shell: bash
+        run: |
+          set -eu
+          vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+          vs_path="$(cygpath -u "$("$vswhere" -latest -products '*' -property installationPath | tr -d '\r')")"
+          redist_dir="$(find "$vs_path/VC/Redist/MSVC" -mindepth 1 -maxdepth 1 -type d \
+            -name '14.*' | sort -V | tail -1)"
+          redist_exe="$redist_dir/vc_redist.x64.exe"
+          if [ ! -f "$redist_exe" ]; then
+            echo "vc_redist.x64.exe not found in $redist_dir"
+            exit 1
+          fi
+          vcredist_version="$(basename "$redist_dir")"
+          echo "Bundling vc_redist.x64.exe $vcredist_version"
+          mkdir -p "$RUNNER_TEMP/linkamp-stage/redist"
+          cp "$redist_exe" "$RUNNER_TEMP/linkamp-stage/redist/vc_redist.x64.exe"
+          echo "LINKAMP_VCREDIST_VERSION=$vcredist_version" >> "$GITHUB_ENV"
+          ls "$RUNNER_TEMP/linkamp-stage/bin/" | grep -iE '^(msvcp|vcruntime|concrt)' \
+            || { echo "MSVC runtime DLLs missing from bin/"; exit 1; }
       - name: Install Qt Installer Framework
         shell: bash
         run: |
@@ -175,7 +195,8 @@ jobs:
           sed -e "s/@LINKAMP_VERSION@/$version/g" \
               -e "s/@LINKAMP_RELEASE_DATE@/$release_date/g" \
               "packaging/ifw/package.xml.in" > "ifw/packages/$package_id/meta/package.xml"
-          cp packaging/ifw/installscript.qs "ifw/packages/$package_id/meta/"
+          sed -e "s/@LINKAMP_VCREDIST_VERSION@/$LINKAMP_VCREDIST_VERSION/g" \
+              packaging/ifw/installscript.qs > "ifw/packages/$package_id/meta/installscript.qs"
           sed -e "s/@LINKAMP_VERSION@/$version/g" \
               -e 's|@LINKAMP_TARGET_DIR@|@HomeDir@/Linkamp|g' \
               -e 's|@LINKAMP_PLATFORM@|windows|g' \

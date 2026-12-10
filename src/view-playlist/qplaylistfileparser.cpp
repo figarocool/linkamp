@@ -459,10 +459,10 @@ QPlaylistFileParser::FileType QPlaylistFileParser::findPlaylistType(const QStrin
                                                                     const char *data, quint32 size)
 {
 
-    FileType dataHeaderType = findByDataHeader(data, size);
-    if (dataHeaderType != UNKNOWN)
-        return dataHeaderType;
-
+    // An explicit format (the app always passes "m3u8") or the file suffix
+    // must win over the generic #EXTM3U header. The header matches both M3U
+    // and M3U8, so checking it first made UTF-8 playlists load as Latin-1 and
+    // grow into mojibake every time they were loaded and saved again.
     FileType mimeType = findByMimeType(mime);
     if (mimeType != UNKNOWN)
         return mimeType;
@@ -475,7 +475,7 @@ QPlaylistFileParser::FileType QPlaylistFileParser::findPlaylistType(const QStrin
     if (suffixType != UNKNOWN)
         return suffixType;
 
-    return UNKNOWN;
+    return findByDataHeader(data, size);
 }
 
 /*

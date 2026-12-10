@@ -31,3 +31,6 @@ CMakeCache.txt.prev
 skin/classic-main.png
 skin/classic-pledit.png
 
+
+# Extension signing key (never commit)
+chrome-extension.pem

@@ -1,3 +1,15 @@
+linkamp (1.6.7) unstable; urgency=medium
+
+  * Windows installer installs the Visual C++ runtime when it is missing and
+    ships the runtime DLLs next to the player.
+  * Windows: match the Linux look (Fusion style, dark palette, bundled Noto
+    Sans/DejaVu fonts, FreeType rendering) and remove the white frame strip.
+  * Keep docked playlist, MilkDrop and video windows from overlapping.
+  * Save and load playlists as UTF-8 so accented titles survive reloads.
+  * Improve cloud playlist synchronisation.
+
+ -- Stefano Basile <stefanobasile@usa.com>  Thu, 10 Dec 2026 19:30:00 +0100
+
 linkamp (1.6.6) unstable; urgency=medium
 
   * Fix duplicate Google OAuth callbacks and cloud playlist loading.

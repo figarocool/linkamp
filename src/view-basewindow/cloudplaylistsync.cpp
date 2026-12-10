@@ -198,9 +198,15 @@ void CloudPlaylistSync::publish(const QByteArray &playlist)
         uploadRemote();
 }
 
-void CloudPlaylistSync::reportPlaylistLoadResult(bool applied, const QString &errorMessage)
+bool CloudPlaylistSync::consumeMergeMode()
 {
-    if (!m_pendingRemoteVersion.isEmpty()) {
+    const bool merge = m_downloadMerge;
+    m_downloadMerge = false;
+    return merge;
+}
+
+void CloudPlaylistSync::reportPlaylistLoadResult(bool applied, const QString &errorMessage)
+{    if (!m_pendingRemoteVersion.isEmpty()) {
         // Remember an unreadable remote version to avoid showing the same
         // parser error on every poll. A forced restore clears this version.
         m_remoteVersion = m_pendingRemoteVersion;
@@ -449,14 +455,29 @@ void CloudPlaylistSync::refreshAccessToken(std::function<void(bool)> done)
         }
         const bool ok = status >= 200 && status < 300 && !m_accessToken.isEmpty();
         if (!ok) {
-            QString details = object.value(QStringLiteral("error_description")).toString();
-            if (details.isEmpty())
-                details = object.value(QStringLiteral("error")).toString();
-            if (details.isEmpty())
-                details = response.trimmed().isEmpty()
-                    ? networkError : QString::fromUtf8(response).trimmed();
-            emit errorOccurred(tr("Rinnovo sessione %1 fallito (HTTP %2): %3")
-                                   .arg(providerName()).arg(status).arg(details));
+            const QString errorCode = object.value(QStringLiteral("error")).toString();
+            const bool credentialsRejected = errorCode == QLatin1String("invalid_grant")
+                || errorCode == QLatin1String("invalid_client");
+            if (credentialsRejected) {
+                // The refresh token is permanently dead. Drop it so the app
+                // stops retrying and warning on every start; the user only
+                // has to reconnect once from the Shared playlist menu.
+                disconnectProvider();
+                const QString action = m_provider == Provider::GoogleDrive
+                    ? tr("Connect Google Drive…") : tr("Connect OneDrive…");
+                emit reauthenticationRequired(
+                    tr("Sessione %1 scaduta. Ricollega l'account da Shared playlist → %2")
+                        .arg(providerName(), action));
+            } else {
+                QString details = object.value(QStringLiteral("error_description")).toString();
+                if (details.isEmpty())
+                    details = errorCode;
+                if (details.isEmpty())
+                    details = response.trimmed().isEmpty()
+                        ? networkError : QString::fromUtf8(response).trimmed();
+                emit errorOccurred(tr("Rinnovo sessione %1 fallito (HTTP %2): %3")
+                                       .arg(providerName()).arg(status).arg(details));
+            }
         }
         if (done)
             done(ok);
@@ -543,7 +564,7 @@ void CloudPlaylistSync::checkRemote()
                         uploadRemote();
                     return;
                 }
-                if (m_localDirty) {
+                if (m_localDirty && !m_mergePending) {
                     uploadRemote();
                     return;
                 }
@@ -567,13 +588,14 @@ void CloudPlaylistSync::checkRemote()
             const QJsonArray files = QJsonDocument::fromJson(body).object()
                                          .value(QStringLiteral("files")).toArray();
             if (files.isEmpty()) {
+                m_mergePending = false;
                 uploadRemote();
                 return;
             }
             const QJsonObject file = files.first().toObject();
             m_remoteFileId = file.value(QStringLiteral("id")).toString();
             QSettings().setValue(remoteFileKey(), m_remoteFileId);
-            if (m_localDirty) {
+            if (m_localDirty && !m_mergePending) {
                 uploadRemote();
                 return;
             }
@@ -592,6 +614,7 @@ void CloudPlaylistSync::checkRemote()
     apiRequest("GET", url, {}, [this](int status, QByteArray body) {
         m_polling = false;
         if (status == 404) {
+            m_mergePending = false;
             uploadRemote();
             return;
         }
@@ -608,7 +631,7 @@ void CloudPlaylistSync::checkRemote()
                 uploadRemote();
             return;
         }
-        if (m_localDirty) {
+        if (m_localDirty && !m_mergePending) {
             uploadRemote();
             return;
         }
@@ -633,13 +656,17 @@ void CloudPlaylistSync::downloadRemote(const QString &version)
         }
         if (!hasPlaylistEntries(data)) {
             // Do not let an empty playlist from another instance erase tracks
-            // already present locally. Keep this cloud version from being
-            // downloaded repeatedly; the next non-empty local publish can heal it.
+            // already present locally. Heal it with the local list instead.
             m_remoteVersion = version;
             QSettings().setValue(remoteVersionKey(), version);
+            m_mergePending = false;
             emit statusChanged(tr("La copia cloud è vuota; mantengo la playlist locale."));
+            if (m_localDirty)
+                uploadRemote();
             return;
         }
+        m_downloadMerge = m_mergePending;
+        m_mergePending = false;
         m_pendingRemoteVersion = version;
         emit playlistDownloaded(data);
     });

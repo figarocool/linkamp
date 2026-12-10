@@ -9,6 +9,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QSaveFile>
+#include <QScreen>
 #include <QRegularExpression>
 #include <QHostAddress>
 
@@ -45,6 +46,7 @@
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QSizeGrip>
+#include <QSet>
 #include <QSettings>
 #include <QSystemTrayIcon>
 #include <QIcon>
@@ -73,6 +75,26 @@ namespace {
 int windowBottomOnScreen(const QWidget *window)
 {
     return window->frameGeometry().bottom() + 1;
+}
+
+// Bottom edge (exclusive) of the usable area of the screen showing window.
+int screenBottomFor(const QWidget *window)
+{
+    const QScreen *screen = window->screen();
+    return screen ? screen->availableGeometry().bottom() + 1 : 1020;
+}
+
+// True when a window restored at savedPos would cover one of the visible
+// docked windows, e.g. a MilkDrop position saved while the playlist was hidden.
+bool savedPositionCoversWindows(const QPoint &savedPos, const QSize &size,
+                                std::initializer_list<const QWidget *> windows)
+{
+    const QRect target(savedPos, size);
+    for (const QWidget *window : windows) {
+        if (window && window->isVisible() && target.intersects(window->frameGeometry()))
+            return true;
+    }
+    return false;
 }
 
 bool playlistDataHasTracks(const QByteArray &data)
@@ -106,6 +128,13 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_cloudPlaylistSync, &CloudPlaylistSync::errorOccurred,
             this, [this](const QString &message) {
         QMessageBox::warning(this, tr("Playlist cloud"), message);
+    });
+    connect(m_cloudPlaylistSync, &CloudPlaylistSync::reauthenticationRequired,
+            this, [this](const QString &message) {
+        qInfo().noquote() << message;
+        if (m_trayIcon && m_trayIcon->isVisible())
+            m_trayIcon->showMessage(tr("Playlist cloud"), message,
+                                    QSystemTrayIcon::Warning, 8000);
     });
     connect(m_playlist, &QMediaPlaylist::mediaInserted, this, &MainWindow::schedulePlaylistSave);
     connect(m_playlist, &QMediaPlaylist::mediaRemoved, this, &MainWindow::schedulePlaylistSave);
@@ -387,7 +416,17 @@ MainWindow::MainWindow(QWidget *parent)
     this->setMinimumHeight(WINDOW_H);
 
     #ifndef IS_EMBEDDED
+    #ifdef Q_OS_WIN
+    // On Windows a CustomizeWindowHint window keeps a resizable native frame:
+    // Windows 10 paints it as a white strip above the skin and its invisible
+    // borders skew frameGeometry(), misplacing the docked windows. Go fully
+    // frameless like the other Linkamp windows; the minimize/system-menu hints
+    // keep taskbar minimize/restore working.
+    setWindowFlags(Qt::Window | Qt::FramelessWindowHint
+                   | Qt::WindowMinimizeButtonHint | Qt::WindowSystemMenuHint);
+    #else
     setWindowFlags(Qt::CustomizeWindowHint);
+    #endif
     #endif
 
     m_trayIcon = new QSystemTrayIcon(QIcon(QStringLiteral(":/assets/linkamp-mark.png")), this);
@@ -516,6 +555,8 @@ QByteArray MainWindow::serializePlaylist() const
 
 void MainWindow::applyCloudPlaylist(const QByteArray &data)
 {
+    const bool merge = m_cloudPlaylistSync->consumeMergeMode();
+
     if (data.isEmpty() || !data.trimmed().startsWith("#EXTM3U")
         || !playlistDataHasTracks(data)) {
         m_cloudPlaylistSync->reportPlaylistLoadResult(
@@ -547,7 +588,7 @@ void MainWindow::applyCloudPlaylist(const QByteArray &data)
         return;
     }
 
-    connect(candidate, &QMediaPlaylist::loaded, this, [this, candidate, buffer] {
+    connect(candidate, &QMediaPlaylist::loaded, this, [this, candidate, buffer, merge] {
         if (candidate != m_cloudCandidatePlaylist)
             return;
         if (candidate->mediaCount() == 0) {
@@ -557,6 +598,46 @@ void MainWindow::applyCloudPlaylist(const QByteArray &data)
             buffer->deleteLater();
             m_cloudPlaylistSync->reportPlaylistLoadResult(
                 false, tr("La playlist scaricata non contiene brani leggibili."));
+            return;
+        }
+
+        const auto trackKey = [](const QUrl &url) {
+            const QString videoId = youtubeVideoId(url);
+            return videoId.isEmpty() ? url.toString() : QStringLiteral("yt:") + videoId;
+        };
+
+        if (merge) {
+            // Union: keep the local order and append cloud tracks that are not
+            // already present locally. Only used when reconnecting a provider,
+            // so a track deleted locally is not resurrected on every start.
+            QSet<QString> known;
+            for (int i = 0; i < m_playlist->mediaCount(); ++i)
+                known.insert(trackKey(m_playlist->media(i)));
+
+            m_isLoadingPlaylist = true;
+            m_playlistLoadFailed = false;
+            for (int i = 0; i < candidate->mediaCount(); ++i) {
+                const QUrl media = candidate->media(i);
+                const QString key = trackKey(media);
+                if (known.contains(key))
+                    continue;
+                known.insert(key);
+                m_playlist->addMedia(media, candidate->mediaMetadata(i));
+            }
+            m_isLoadingPlaylist = false;
+
+            if (m_playlist->currentIndex() < 0 && m_playlist->mediaCount() > 0)
+                m_playlist->setCurrentIndex(0);
+            if (playlist)
+                playlist->update();
+
+            m_cloudCandidatePlaylist = nullptr;
+            m_cloudCandidateBuffer = nullptr;
+            candidate->deleteLater();
+            buffer->deleteLater();
+            // Saves the union locally and publishes it back to the provider.
+            saveSavedPlaylist();
+            m_cloudPlaylistSync->reportPlaylistLoadResult(true);
             return;
         }
 
@@ -763,6 +844,7 @@ void MainWindow::showMenu()
         showVideoWindow();
     else if (selected == googleDriveAction || selected == oneDriveAction) {
         QSettings().remove(QStringLiteral("playlist/cloudFile"));
+        m_cloudPlaylistSync->setMergeOnNextSync(true);
         m_cloudPlaylistSync->publish(serializePlaylist());
         m_cloudPlaylistSync->connectProvider(selected == googleDriveAction
             ? CloudPlaylistSync::Provider::GoogleDrive
@@ -881,17 +963,28 @@ void MainWindow::showMilkdrop()
         }
         if (playlist && playlist->isVisible()
             && qAbs(playlist->frameGeometry().left() - mainRect.left()) <= 16
-            && windowBottomOnScreen(playlist) + milkdrop->height() <= 1000) {
+            && windowBottomOnScreen(playlist) > windowBottomOnScreen(anchor)) {
             anchor = playlist;
         }
         return anchor;
     };
-    if (!m_haveMilkdropPosition || m_lastMilkdropPosition.y() + milkdrop->height() > 1020) {
+    const int screenBottom = screenBottomFor(m_mainPlayerWindow);
+    if (!m_haveMilkdropPosition
+        || m_lastMilkdropPosition.y() + milkdrop->height() > screenBottom
+        || savedPositionCoversWindows(m_lastMilkdropPosition, milkdrop->size(),
+                                      {m_mainPlayerWindow, m_equalizerWindow, playlist})) {
         const QWidget *anchor = pickMilkdropAnchor();
         m_syncingAttachedWindows = true;
         milkdrop->resize(275, 203);
-        milkdrop->move(m_mainPlayerWindow->frameGeometry().left(),
-                       windowBottomOnScreen(anchor));
+        // Stack under the docked windows; when that would run off the screen,
+        // open beside the player instead of on top of the playlist/EQ.
+        const int nextY = windowBottomOnScreen(anchor);
+        if (nextY + milkdrop->height() <= screenBottom) {
+            milkdrop->move(m_mainPlayerWindow->frameGeometry().left(), nextY);
+        } else {
+            milkdrop->move(m_mainPlayerWindow->frameGeometry().right() + 1,
+                           m_mainPlayerWindow->frameGeometry().top());
+        }
         m_lastMilkdropPosition = milkdrop->pos();
         m_haveMilkdropPosition = true;
         m_syncingAttachedWindows = false;
@@ -921,26 +1014,37 @@ void MainWindow::showVideoWindow()
         }
         if (playlist && playlist->isVisible()
             && qAbs(playlist->frameGeometry().left() - mainRect.left()) <= 16
-            && windowBottomOnScreen(playlist) + videoWindow->height() <= 1000) {
+            && windowBottomOnScreen(playlist) > windowBottomOnScreen(anchor)) {
             anchor = playlist;
         }
         if (milkdrop && milkdrop->isVisible() && !milkdrop->isFullScreenMode()
             && qAbs(milkdrop->frameGeometry().left() - mainRect.left()) <= 16
-            && windowBottomOnScreen(milkdrop) + videoWindow->height() <= 1000) {
+            && windowBottomOnScreen(milkdrop) > windowBottomOnScreen(anchor)) {
             anchor = milkdrop;
         }
         return anchor;
     };
-    if (!m_haveVideoPosition || m_lastVideoPosition.y() + videoWindow->height() > 1020) {
+    const int screenBottom = screenBottomFor(m_mainPlayerWindow);
+    if (!m_haveVideoPosition
+        || m_lastVideoPosition.y() + videoWindow->height() > screenBottom
+        || savedPositionCoversWindows(m_lastVideoPosition, videoWindow->size(),
+                                      {m_mainPlayerWindow, m_equalizerWindow, playlist,
+                                       milkdrop})) {
         const QWidget *anchor = pickVideoAnchor();
         m_syncingAttachedWindows = true;
         videoWindow->resize(275, 203);
         const int nextY = windowBottomOnScreen(anchor);
-        if (nextY + videoWindow->height() <= 1020) {
+        if (nextY + videoWindow->height() <= screenBottom) {
             videoWindow->move(m_mainPlayerWindow->frameGeometry().left(), nextY);
         } else {
-            videoWindow->move(m_mainPlayerWindow->frameGeometry().right() + 1,
-                              m_mainPlayerWindow->frameGeometry().top());
+            // Beside the player; below MilkDrop if it already sits there.
+            const QRect mainRect = m_mainPlayerWindow->frameGeometry();
+            int sideY = mainRect.top();
+            if (milkdrop && milkdrop->isVisible() && !milkdrop->isFullScreenMode()
+                && milkdrop->frameGeometry().left() == mainRect.right() + 1) {
+                sideY = windowBottomOnScreen(milkdrop);
+            }
+            videoWindow->move(mainRect.right() + 1, sideY);
         }
         m_lastVideoPosition = videoWindow->pos();
         m_haveVideoPosition = true;
